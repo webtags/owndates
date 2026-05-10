@@ -1,66 +1,75 @@
 ﻿import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { claimedDates, getClaimedDateBySlug } from "@/data/dates";
+import { claimedDates } from "@/data/dates";
+import { getClaimByDate } from "@/lib/claims";
 
 export function generateStaticParams() {
   return claimedDates.map((record) => ({ date: record.slug }));
 }
 
-export function generateMetadata({ params }: { params: { date: string } }): Metadata {
-  const record = getClaimedDateBySlug(params.date);
+export async function generateMetadata({ params }: { params: { date: string } }): Promise<Metadata> {
+  const claim = await getClaimByDate(params.date);
 
-  if (!record) {
+  if (!claim) {
     return {
       title: "Date Not Found | OwnDates",
       description: "Claim a date. Own the story.",
+      alternates: { canonical: `/date/${params.date}` },
     };
   }
 
-  const title = `${record.displayDate} - ${record.eventTitle} | OwnDates`;
-  const description = `${record.eventTitle} claimed by ${record.owner}. Claim a date. Own the story.`;
+  const title = `${claim.displayDate} - ${claim.eventTitle} | OwnDates`;
+  const description = `${claim.eventTitle} claimed by ${claim.owner}. Claim a date. Own the story.`;
 
   return {
     title,
     description,
+    alternates: { canonical: `/date/${params.date}` },
     openGraph: {
       title,
       description,
       type: "article",
-      url: `/date/${record.slug}`,
+      url: `/date/${params.date}`,
       siteName: "OwnDates",
     },
   };
 }
 
-export default function DatePage({ params }: { params: { date: string } }) {
-  const record = getClaimedDateBySlug(params.date);
+export default async function DatePage({ params }: { params: { date: string } }) {
+  const claim = await getClaimByDate(params.date);
 
-  if (!record) {
+  if (!claim) {
     notFound();
   }
 
   return (
     <div className="grid gap-6 pb-10 lg:grid-cols-[1.2fr_0.8fr]">
       <section className="rounded-3xl border border-zinc-200 p-6 shadow-soft sm:p-8">
-        <Link href="/" className="text-sm text-zinc-600 hover:text-black">
+        <Link href="/" className="text-sm text-zinc-600 transition hover:text-black">
           Back to all dates
         </Link>
-        <h1 className="mt-4 text-4xl font-bold">{record.displayDate}</h1>
-        <p className="mt-1 text-2xl text-zinc-700">{record.eventTitle}</p>
+        <h1 className="mt-4 text-4xl font-bold">{claim.displayDate}</h1>
+        <p className="mt-1 text-2xl text-zinc-700">{claim.eventTitle}</p>
 
         <dl className="mt-6 space-y-4 text-zinc-700">
           <div>
             <dt className="text-sm text-zinc-500">Owner</dt>
-            <dd className="font-medium">{record.owner}</dd>
+            <dd className="font-medium">{claim.owner}</dd>
           </div>
+          {claim.country ? (
+            <div>
+              <dt className="text-sm text-zinc-500">Country</dt>
+              <dd>{claim.country}</dd>
+            </div>
+          ) : null}
           <div>
             <dt className="text-sm text-zinc-500">Message</dt>
-            <dd>{record.message}</dd>
+            <dd>{claim.message || "No message provided."}</dd>
           </div>
           <div>
             <dt className="text-sm text-zinc-500">Claim number</dt>
-            <dd className="font-medium">#{record.claimNumber}</dd>
+            <dd className="font-medium">#{claim.claimNumber}</dd>
           </div>
         </dl>
       </section>
@@ -68,7 +77,7 @@ export default function DatePage({ params }: { params: { date: string } }) {
       <aside className="rounded-3xl border border-zinc-200 p-6 shadow-soft">
         <h2 className="text-2xl font-semibold">On this day</h2>
         <ul className="mt-4 list-disc space-y-3 pl-5 text-zinc-700">
-          {record.onThisDay.map((event) => (
+          {claim.onThisDay.map((event) => (
             <li key={event}>{event}</li>
           ))}
         </ul>
